@@ -140,7 +140,11 @@ def send_email(subject, body):
 
 
 def send_push(title, body, priority="max", tags="loudspeaker"):
-    send_telegram(f"{title}\n{body}")
+    send_ntfy(title, body, priority, tags)
+    send_telegram(f"{title}\n{body}")  # after ntfy: its repeat pings sleep
+
+
+def send_ntfy(title, body, priority, tags):
     # Push to ntfy.sh so a new item actually rings (email is silent). The topic is a
     # secret because ntfy topic URLs are public; a random topic keeps it private.
     # priority=max + a default alert tone rings through silent/DND on the phone app.
@@ -165,19 +169,29 @@ def send_push(title, body, priority="max", tags="loudspeaker"):
         log(f"push failed: {e}")
 
 
-def send_telegram(text, opener=urllib.request.urlopen):
+TG_PINGS = 3  # Telegram has no priority flag; ringing 3 times is the free stand-in
+TG_GAP = 20
+
+
+def send_telegram(text, opener=urllib.request.urlopen, sleep=time.sleep):
     # Telegram lets one chat have its own uploaded sound on iPhone, which ntfy can't.
     token = os.environ.get("TG_TOKEN", "").strip()
     chat = os.environ.get("TG_CHAT", "").strip()
     if not (token and chat):
         return
-    data = urllib.parse.urlencode({"chat_id": chat, "text": text[:4000]}).encode()
-    try:
-        with opener(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=15) as r:
-            r.read()
-        log("push sent to telegram")
-    except Exception as e:
-        log(f"telegram failed: {type(e).__name__}")  # never print e: it can hold the token URL
+    first = text.split("\n", 1)[0]
+    for i in range(1, TG_PINGS + 1):
+        msg = text if i == 1 else f"ping {i}/{TG_PINGS}: {first}"
+        data = urllib.parse.urlencode({"chat_id": chat, "text": msg[:4000]}).encode()
+        try:
+            with opener(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=15) as r:
+                r.read()
+            log(f"push sent to telegram ({i}/{TG_PINGS})")
+        except Exception as e:
+            log(f"telegram failed: {type(e).__name__}")  # never print e: it can hold the token URL
+            return
+        if i < TG_PINGS:
+            sleep(TG_GAP)
 
 
 def load_seen():

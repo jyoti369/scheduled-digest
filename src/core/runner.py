@@ -169,7 +169,7 @@ def send_ntfy(title, body, priority, tags):
         log(f"push failed: {e}")
 
 
-TG_PINGS = 3  # Telegram has no priority flag; ringing 3 times is the free stand-in
+TG_PINGS = 2  # Telegram has no priority flag; ringing twice is the free stand-in
 TG_GAP = 20
 
 

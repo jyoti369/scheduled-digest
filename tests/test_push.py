@@ -31,9 +31,9 @@ def test_telegram_posts_chat_and_text(monkeypatch):
     url, data = calls[0]
     assert url == "https://api.telegram.org/bot123:abc/sendMessage"
     assert data == b"chat_id=42&text=%24%24+a.com%0Apaid+study"
-    assert len(calls) == runner.TG_PINGS == 3
-    assert calls[2][1] == b"chat_id=42&text=ping+3%2F3%3A+%24%24+a.com"
-    assert naps == [runner.TG_GAP] * 2  # gap between pings, none after the last
+    assert len(calls) == runner.TG_PINGS == 2
+    assert calls[1][1] == b"chat_id=42&text=ping+2%2F2%3A+%24%24+a.com"
+    assert naps == [runner.TG_GAP] * 1  # gap between pings, none after the last
 
 
 def test_telegram_error_never_logs_token(monkeypatch, capsys):

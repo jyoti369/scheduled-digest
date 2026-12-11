@@ -5,6 +5,7 @@ import re
 import smtplib
 import sys
 import time
+import urllib.parse
 import urllib.request
 import urllib.error
 from datetime import datetime, timedelta, timezone
@@ -139,6 +140,7 @@ def send_email(subject, body):
 
 
 def send_push(title, body, priority="max", tags="loudspeaker"):
+    send_telegram(f"{title}\n{body}")
     # Push to ntfy.sh so a new item actually rings (email is silent). The topic is a
     # secret because ntfy topic URLs are public; a random topic keeps it private.
     # priority=max + a default alert tone rings through silent/DND on the phone app.
@@ -161,6 +163,21 @@ def send_push(title, body, priority="max", tags="loudspeaker"):
         log("push sent to ntfy topic")
     except Exception as e:
         log(f"push failed: {e}")
+
+
+def send_telegram(text, opener=urllib.request.urlopen):
+    # Telegram lets one chat have its own uploaded sound on iPhone, which ntfy can't.
+    token = os.environ.get("TG_TOKEN", "").strip()
+    chat = os.environ.get("TG_CHAT", "").strip()
+    if not (token and chat):
+        return
+    data = urllib.parse.urlencode({"chat_id": chat, "text": text[:4000]}).encode()
+    try:
+        with opener(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=15) as r:
+            r.read()
+        log("push sent to telegram")
+    except Exception as e:
+        log(f"telegram failed: {type(e).__name__}")  # never print e: it can hold the token URL
 
 
 def load_seen():

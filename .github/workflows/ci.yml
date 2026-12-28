@@ -9,6 +9,10 @@ on:
         description: 'send a test mail to check credentials'
         type: boolean
         default: false
+      tgtest:
+        description: 'send a test Telegram ping'
+        type: boolean
+        default: false
 
 concurrency:
   group: ci
@@ -25,6 +29,14 @@ jobs:
 
       - name: Random delay (light jitter)
         run: sleep $((RANDOM % 60))
+
+      - name: Telegram check
+        if: inputs.tgtest
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+        run: |
+          cd src/core && python3 -c "import runner; runner.TG_PINGS = 1; runner.send_telegram('test ping: telegram alerts work')"
 
       - name: Mail credential check
         if: inputs.selftest

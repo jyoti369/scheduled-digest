@@ -171,6 +171,8 @@ def send_ntfy(title, body, priority, tags):
 
 TG_PINGS = 2  # Telegram has no priority flag; ringing twice is the free stand-in
 TG_GAP = 20
+TG_TRIES = 3
+TG_RETRY_GAP = 5
 
 
 def send_telegram(text, opener=urllib.request.urlopen, sleep=time.sleep):
@@ -183,13 +185,17 @@ def send_telegram(text, opener=urllib.request.urlopen, sleep=time.sleep):
     for i in range(1, TG_PINGS + 1):
         msg = text if i == 1 else f"ping {i}/{TG_PINGS}: {first}"
         data = urllib.parse.urlencode({"chat_id": chat, "text": msg[:4000]}).encode()
-        try:
-            with opener(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=15) as r:
-                r.read()
-            log(f"push sent to telegram ({i}/{TG_PINGS})")
-        except Exception as e:
-            log(f"telegram failed: {type(e).__name__}")  # never print e: it can hold the token URL
-            return
+        for attempt in range(1, TG_TRIES + 1):  # runner network blips happen (URLError 2026-12-28)
+            try:
+                with opener(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=15) as r:
+                    r.read()
+                log(f"push sent to telegram ({i}/{TG_PINGS})")
+                break
+            except Exception as e:
+                log(f"telegram failed ({attempt}/{TG_TRIES}): {type(e).__name__}")  # never print e: it can hold the token URL
+                if attempt == TG_TRIES:
+                    return
+                sleep(TG_RETRY_GAP * attempt)
         if i < TG_PINGS:
             sleep(TG_GAP)
 

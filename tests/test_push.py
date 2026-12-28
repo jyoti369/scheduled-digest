@@ -46,7 +46,7 @@ def test_telegram_error_never_logs_token(monkeypatch, capsys):
     naps = []
     runner.send_telegram("x", opener=boom, sleep=naps.append)
     out = capsys.readouterr()
-    assert naps == []  # first failure stops the repeats
+    assert naps == [5, 10]  # retries with backoff, then gives up without the repeat ping
     assert "secret" not in out.out + out.err and "ValueError" in out.out + out.err
 
 
@@ -62,3 +62,28 @@ def test_ntfy_skips_without_topic(monkeypatch):
     monkeypatch.delenv("NTFY_TOPIC", raising=False)
     monkeypatch.setattr(runner.urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call")))
     runner.send_ntfy("t", "b", "max", "x")
+
+
+def test_telegram_retries_after_network_blip(monkeypatch):
+    monkeypatch.setenv("TG_TOKEN", "123:abc")
+    monkeypatch.setenv("TG_CHAT", "42")
+    sent = []
+
+    class Ok:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b"{}"
+
+    fails = [1]
+
+    def flaky(url, data=None, timeout=None):
+        if fails:
+            fails.pop()
+            raise OSError("blip")
+        sent.append(data)
+        return Ok()
+
+    naps = []
+    runner.send_telegram("hello\nbody", opener=flaky, sleep=naps.append)
+    assert len(sent) == 2  # first ping recovered on retry, second ping sent
+    assert naps == [5, runner.TG_GAP]
